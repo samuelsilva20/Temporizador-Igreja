@@ -11,6 +11,84 @@ function aplicarHoraCampo(dataReferencia, valorCampoHora) {
   return data;
 }
 
+// O tick está alinhado à mudança de segundo, que é também onde calham as horas
+// marcadas: poucos milissegundos de diferença faziam repetir um número e saltar o
+// seguinte. Por isso calcula-se como se cada chamada caísse logo após o início do
+// segundo, tolerando um tick que dispare ligeiramente adiantado.
+function calcularSegundosRestantes(dataAlvo, agora) {
+  const toleranciaMs = 50;
+  const inicioDoSegundo = Math.floor((agora.getTime() + toleranciaMs) / 1000) * 1000;
+
+  return Math.max(0, Math.floor((dataAlvo.getTime() - inicioDoSegundo - 1) / 1000));
+}
+
+// Excerto a reproduzir de um áudio longo, em segundos. Devolve null se o áudio
+// couber inteiro; um excerto guardado que já não seja válido é ignorado.
+// `guardado.padrao` é a duração padrão em vigor quando foi guardado: um excerto
+// que a ocupava toda acompanha o novo padrão, um encurtado mantém a duração.
+function obterExcertoInicial(guardado, duracaoTotal, duracaoMaxima) {
+  if (duracaoTotal <= duracaoMaxima) {
+    return null;
+  }
+
+  const valido =
+    guardado &&
+    Number.isInteger(guardado.inicio) &&
+    Number.isInteger(guardado.fim) &&
+    guardado.inicio >= 0 &&
+    guardado.fim > guardado.inicio &&
+    guardado.fim <= duracaoTotal;
+
+  if (!valido) {
+    return { inicio: 0, fim: duracaoMaxima };
+  }
+
+  const duracaoGuardada = guardado.fim - guardado.inicio;
+  const duracao = duracaoGuardada === guardado.padrao
+    ? duracaoMaxima
+    : Math.min(duracaoGuardada, duracaoMaxima);
+
+  return ajustarExcerto({ inicio: 0, fim: duracao }, 'mover', guardado.inicio, duracaoTotal, duracaoMaxima);
+}
+
+// Altera o 'inicio', o 'fim' ou move o excerto inteiro ('mover'), mantendo-o
+// dentro do ficheiro, com pelo menos 1 s e no máximo `duracaoMaxima`.
+function ajustarExcerto(excerto, alteracao, valor, duracaoTotal, duracaoMaxima) {
+  const limitar = (numero, minimo, maximo) => Math.min(maximo, Math.max(minimo, numero));
+  let { inicio, fim } = excerto;
+
+  if (alteracao === 'mover') {
+    const duracao = fim - inicio;
+    inicio = limitar(valor, 0, duracaoTotal - duracao);
+
+    return { inicio, fim: inicio + duracao };
+  }
+
+  if (alteracao === 'inicio') {
+    inicio = limitar(valor, 0, duracaoTotal - 1);
+    fim = limitar(fim, inicio + 1, inicio + duracaoMaxima);
+  } else {
+    fim = limitar(valor, 1, duracaoTotal);
+    inicio = limitar(inicio, fim - duracaoMaxima, fim - 1);
+  }
+
+  return { inicio, fim };
+}
+
+// Fator de volume (0 a 1) para o fade in e o fade out de um troço de áudio.
+function calcularFatorFade(posicao, duracao, fadeEntrada, fadeSaida) {
+  if (!Number.isFinite(duracao) || duracao <= 0) {
+    return 1;
+  }
+
+  // Se os dois fades não couberem no troço, encurtam na mesma proporção.
+  const escala = Math.min(1, duracao / (fadeEntrada + fadeSaida || 1));
+  const fatorEntrada = fadeEntrada > 0 ? posicao / (fadeEntrada * escala) : 1;
+  const fatorSaida = fadeSaida > 0 ? (duracao - posicao) / (fadeSaida * escala) : 1;
+
+  return Math.max(0, Math.min(1, fatorEntrada, fatorSaida));
+}
+
 function obterProximoSabado(horaInicio, horaFim) {
   const agora = new Date();
 
@@ -123,6 +201,10 @@ function criarConfiguracaoTemporizador(modo, horaInicio, horaFim, agora = new Da
 module.exports = {
   formatarHora,
   aplicarHoraCampo,
+  calcularSegundosRestantes,
+  obterExcertoInicial,
+  ajustarExcerto,
+  calcularFatorFade,
   obterProximoSabado,
   criarConfiguracaoTemporizador
 };
