@@ -76,8 +76,9 @@ body {
 }
 
 .audio-selecao-botao {
+    position: relative;
     width: 165px;
-    padding: 7px 10px;
+    padding: 4px 20px;
     font-size: 14px;
     background: #333;
     border: 1px solid #444;
@@ -86,7 +87,6 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
 }
 
 .audio-selecao-botao:hover {
@@ -100,6 +100,8 @@ body {
 }
 
 .audio-selecao-seta {
+    position: absolute;
+    right: 8px;
     font-size: 11px;
     color: #aaa;
 }
@@ -114,7 +116,7 @@ body {
     min-width: 165px;
     max-width: 320px;
     width: max-content;
-    max-height: 168px;
+    box-sizing: border-box;
     overflow-y: auto;
     background: #2a2a2a;
     border: 1px solid #444;
@@ -178,8 +180,7 @@ h3 {
     font-size: 15px;
 }
 
-.estado-execucao,
-.estado-tela {
+.estado-execucao {
     margin: 0;
     font-size: 12px;
     font-weight: bold;
@@ -193,8 +194,14 @@ h3 {
     color: #ddd;
 }
 
+/* Grelha 2×2: Configuração e Preview em cima, Áudio e Telas em baixo. A linha de
+   baixo tem a altura do maior cartão, e a de cima ocupa o resto. */
 .layout-operador {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(300px, 0.88fr) minmax(360px, 1.12fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    /* Altura dos cartões de baixo: cresce até 240px, deixando à Configuração o que precisa. */
+    --altura-linha-baixo: min(240px, calc(100vh - 575px));
     gap: 18px;
     margin-top: 18px;
     flex: 1;
@@ -212,44 +219,62 @@ h3 {
     background: #202020;
 }
 
-.coluna-esquerda {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    flex: 0.85 1 300px;
-    min-width: 300px;
-    min-height: 0;
+/* Só agrupam no HTML: quem posiciona os quatro cartões é a grelha. */
+.coluna-esquerda,
+.coluna-direita {
+    display: contents;
 }
 
 .coluna-controlos {
-    flex: 0 0 486px;
+    grid-area: 1 / 1;
     min-height: 0;
     overflow: auto;
 }
 
-#painel-audio {
-    flex-shrink: 0;
+/* Sem barras de deslocação visíveis; a roda do rato continua a funcionar em janelas muito pequenas. */
+body,
+#painel-config,
+.coluna-controlos,
+#painel-monitores {
+    scrollbar-width: none;
 }
 
-.coluna-direita {
+#painel-audio {
+    grid-area: 2 / 1;
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    flex: 1.15 1 360px;
-    min-width: 360px;
-    min-height: 0;
+    min-width: 0;
+    min-height: var(--altura-linha-baixo);
+    padding-bottom: 13px;
+}
+
+/* A barra e os botões ficam ao centro do espaço por baixo do cabeçalho. */
+#painel-audio .audio-timeline-linha {
+    margin-top: auto;
+}
+
+#painel-audio .controlos-audio {
+    margin-bottom: auto;
 }
 
 .coluna-preview-operador {
+    grid-area: 1 / 2;
     display: flex;
     flex-direction: column;
-    flex-shrink: 1;
+    min-width: 0;
     min-height: 0;
 }
 
 #painel-monitores {
-    flex-shrink: 0;
+    grid-area: 2 / 2;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     overflow: auto;
+}
+
+#painel-monitores .cartoes-telas {
+    flex: 1;
 }
 
 .campo {
@@ -364,17 +389,16 @@ button:active {
 
 .controlos-audio {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    /* O ▶ fica sempre no centro: os dois lados têm a mesma largura, tenham os botões que tiverem. */
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    margin-top: 14px;
-    margin-bottom: 15px;
+    margin-top: 10px;
 }
 
 .audio-volume-grupo {
     position: relative;
     display: flex;
     align-items: center;
-    justify-self: start;
 }
 
 .audio-volume-popup {
@@ -405,11 +429,54 @@ button:active {
     pointer-events: auto;
 }
 
-.audio-transporte-grupo {
+.audio-lado {
     display: flex;
     align-items: center;
-    gap: 12px;
-    justify-self: center;
+}
+
+/* Volume encostado à esquerda; o resto de cada lado junto ao ▶. */
+.audio-lado-esquerdo {
+    justify-content: space-between;
+    padding-right: 10px;
+}
+
+/* ⏹ junto ao ▶ e ↻ encostado à direita, em espelho com o volume. */
+.audio-lado-direito {
+    justify-content: space-between;
+    padding-left: 10px;
+}
+
+/* Anterior, ▶ e seguinte: um de cada lado, para o ▶ continuar ao centro. */
+.audio-centro {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Só o símbolo, sem fundo. */
+.btn-ajuste.btn-faixa {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 34px;
+    padding: 0;
+    background: transparent;
+    color: white;
+}
+
+.btn-ajuste.btn-faixa:hover:not(:disabled) {
+    background: #333;
+}
+
+.btn-ajuste.btn-faixa:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.audio-icone-faixa {
+    width: 18px;
+    height: 18px;
 }
 
 .audio-volume-slider {
@@ -457,14 +524,31 @@ button:active {
     line-height: 1;
 }
 
+/* Botão principal: o único redondo, maior e azul. */
 #audio-botao-play-pause {
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0;
-    width: 38px;
-    height: 32px;
-    font-size: 23px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #007bff;
+    color: white;
+}
+
+#audio-botao-play-pause:hover:not(:disabled) {
+    background: #0056b3;
+}
+
+#audio-botao-play-pause:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.audio-icone-reproduzir {
+    width: 22px;
+    height: 22px;
 }
 
 .audio-pausa-icone {
@@ -473,14 +557,27 @@ button:active {
     height: 18px;
 }
 
-#audio-botao-stop {
-    padding: 8px;
-    font-size: 16px;
+#audio-botao-stop,
+#audio-botao-gatilho {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+}
+
+.audio-icone-parar {
+    width: 20px;
+    height: 20px;
+}
+
+.audio-icone-gatilho {
+    width: 24px;
+    height: 23px;
 }
 
 #audio-botao-gatilho {
-    padding: 6px;
-    font-size: 20px;
     background: #454545;
 }
 
@@ -489,18 +586,124 @@ button:active {
     color: white;
 }
 
+.audio-fades-grupo {
+    display: flex;
+    gap: 6px;
+}
+
+.audio-fade-wrapper {
+    position: relative;
+}
+
+/* Configurações, não comandos: mais pequenos e só com contorno. */
+.btn-ajuste.btn-fade {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 30px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #555;
+    background: transparent;
+    color: #bbb;
+}
+
+.btn-ajuste.btn-fade:hover {
+    background: #333;
+    color: white;
+}
+
+/* Ligado: o mesmo azul do ↻ ativo. */
+.btn-ajuste.btn-fade.ativo {
+    border-color: #007bff;
+    background: #007bff;
+    color: white;
+}
+
+.audio-fade-icone {
+    width: 13px;
+    height: 10px;
+}
+
+/* Só o campo, por baixo do botão (como o do ↻). */
+.audio-fade-wrapper .painel-flutuante {
+    right: auto;
+    left: 50%;
+    width: auto;
+    margin-top: 4px;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    transform: translateX(-50%);
+}
+
+/* Número seguido de "s", com a mesma largura do botão (.btn-fade). */
+.audio-fade-campo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    box-sizing: border-box;
+    width: 30px;
+    border: 1px solid #3a3a3a;
+    border-radius: 5px;
+    background: #1c1c1c;
+    color: #ccc;
+    font-size: 11px;
+}
+
+.audio-fade-wrapper .audio-fade-campo input {
+    field-sizing: content;
+    width: auto;
+    min-width: 1ch;
+    padding: 4px 0;
+    border: none;
+    background: transparent;
+    font-size: 11px;
+    appearance: textfield;
+}
+
+.audio-fade-campo input::-webkit-inner-spin-button {
+    display: none;
+}
+
+/* Nome do botão por cima, para não tapar o campo que abre por baixo. */
+.audio-fade-wrapper:hover::after {
+    content: attr(data-dica);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    z-index: 21;
+    margin-bottom: 4px;
+    padding: 3px 7px;
+    border: 1px solid #444;
+    border-radius: 5px;
+    background: #2a2a2a;
+    color: #ccc;
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateX(-50%);
+}
+
+.audio-fade-wrapper.aberto .painel-flutuante {
+    display: block;
+}
+
 .audio-gatilho-wrapper {
     position: relative;
 }
 
 .audio-gatilho-wrapper .painel-flutuante {
     top: 50%;
-    left: 100%;
-    right: auto;
+    left: auto;
+    right: 100%;
     bottom: auto;
     transform: translateY(-50%);
     margin-top: 0;
-    margin-left: 10px;
+    margin-right: 10px;
     width: auto;
     padding: 0;
     background: none;
@@ -550,9 +753,7 @@ button:active {
     align-items: center;
     justify-content: center;
     width: 100%;
-    aspect-ratio: 2.5 / 1;
-    max-height: 36vh;
-    flex-shrink: 1;
+    flex: 1 1 0;
     min-height: 0;
     border: 1px solid #303030;
     border-radius: 8px;
@@ -653,6 +854,39 @@ button:active {
     background: #444;
 }
 
+/* Mesma altura total do cabeçalho de antes, agora com folga até aos cartões. */
+#painel-monitores .cabecalho-telas {
+    margin-bottom: 8px;
+}
+
+#painel-monitores .cabecalho-telas h2 {
+    margin-right: auto;
+    margin-bottom: 0;
+}
+
+.btn-detetar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: auto;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid #007bff;
+    background: transparent;
+    color: #4da3ff;
+    font-size: 13px;
+}
+
+.btn-detetar:hover {
+    background: #007bff;
+    color: white;
+}
+
+.btn-detetar svg {
+    width: 16px;
+    height: 16px;
+}
+
 .cartoes-telas {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -660,65 +894,106 @@ button:active {
 }
 
 .cartao-tela {
-    padding: 13px;
-    border: 1px solid #555;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 11px;
+    border: 1px solid #444;
     border-radius: 8px;
     background: #272727;
 }
 
 .cartao-tela.ativa {
-    border-color: #28a745;
+    border-color: #007bff;
 }
 
-.cartao-tela.inativa {
-    border-color: #dc3545;
+.cartao-tela select {
+    margin-top: 9px;
+    padding: 6px 8px;
+    font-size: 13px;
 }
 
-.ativa .estado-tela {
-    color: #5ee275;
+/* Ligar / desligar uma tela. */
+/* Ocupa só o espaço que sobrar no cartão (não o faz crescer). */
+.estado-tela {
+    flex: 1;
+    min-height: 0;
+    container-type: size;
 }
 
-.inativa .estado-tela {
-    color: #ff6b76;
+.estado-tela-conteudo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 100%;
+    overflow: hidden;
+    color: #888;
+    font-size: 13px;
+    font-weight: bold;
 }
 
-.cartao-tela label {
-    margin-top: 12px;
+.estado-tela-conteudo svg {
+    width: 38px;
+    height: 38px;
 }
 
-.btn-tela {
-    margin-top: 10px;
+.ativa .estado-tela-conteudo {
+    color: #4da3ff;
 }
 
-.btn-tela-ativa {
-    background: #198754;
+@container (max-height: 62px) {
+    .estado-tela-conteudo svg { display: none; }
 }
 
-.btn-tela-ativa:hover {
-    background: #146c43;
+@container (max-height: 15px) {
+    .estado-tela-conteudo { display: none; }
 }
 
-.btn-tela-inativa {
-    background: #b02a37;
+.interruptor {
+    position: relative;
+    flex: none;
+    width: 36px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #555;
 }
 
-.btn-tela-inativa:hover {
-    background: #842029;
+.interruptor::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: white;
+    transition: left 0.15s ease;
+}
+
+.interruptor[aria-checked="true"] {
+    background: #007bff;
+}
+
+.interruptor[aria-checked="true"]::after {
+    left: 19px;
 }
 
 #estado-monitor {
-    min-height: 16px;
-    margin-top: 10px;
     color: #aaa;
     font-size: 12px;
-    text-align: center;
+    text-align: right;
 }
 
 .audio-timeline-linha {
     display: flex;
     align-items: center;
     gap: 10px;
+    /* Folga para a informação do excerto, que fica por cima da barra. */
     margin-top: 0;
+    padding-top: 10px;
 }
 
 .audio-tempo {
@@ -770,6 +1045,140 @@ button:active {
     cursor: not-allowed;
 }
 
+/* Barra de um áudio longo: o ficheiro inteiro, com o excerto entre dois cursores. */
+.audio-excerto {
+    position: relative;
+    flex: 1;
+    padding: 0 14px;
+    touch-action: none;
+}
+
+.audio-excerto[hidden] {
+    display: none;
+}
+
+.audio-excerto-info {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    color: white;
+    font-size: 12px;
+    line-height: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+.audio-excerto-duracao {
+    width: auto;
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 999px;
+    background: #007bff;
+    color: white;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 15px;
+    cursor: pointer;
+}
+
+button.audio-excerto-duracao:hover {
+    background: #0056b3;
+}
+
+.audio-excerto-duracao[hidden] {
+    display: none;
+}
+
+.audio-excerto-edicao {
+    background: white;
+    box-shadow: 0 0 0 2px #007bff;
+    color: #111;
+    cursor: text;
+}
+
+.audio-excerto-edicao input {
+    width: 3ch;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: right;
+    appearance: textfield;
+}
+
+.audio-excerto-edicao input::-webkit-inner-spin-button {
+    appearance: none;
+}
+
+.audio-excerto-pista {
+    position: relative;
+    height: 6px;
+    border-radius: 999px;
+    background: #3a3a3a;
+}
+
+.audio-excerto-selecao {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: #007bff;
+    cursor: grab;
+}
+
+.audio-excerto-progresso {
+    width: 0;
+    height: 100%;
+    background: #9ecbff;
+    pointer-events: none;
+}
+
+/* Mesmo cursor redondo da barra normal (#audio-timeline). */
+.audio-excerto-cursor {
+    position: absolute;
+    top: -4px;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #007bff;
+    border-radius: 50%;
+    background: #fff;
+    cursor: ew-resize;
+}
+
+/* Posição atual da música; arrastável para avançar ou recuar. */
+.audio-excerto-marcador {
+    position: absolute;
+    top: -3px;
+    width: 3px;
+    height: 12px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: #fff;
+    cursor: ew-resize;
+}
+
+/* Zona de clique maior do que a barra desenhada, para ser fácil de agarrar. */
+.audio-excerto-marcador::before {
+    content: '';
+    position: absolute;
+    inset: -4px -3px;
+}
+
+/* Cada cursor fica do lado de fora do excerto, para nunca se sobreporem. */
+.audio-excerto-cursor-inicio {
+    margin-left: -14px;
+}
+
 .piscar {
     animation: pulsarSuave 2s ease-in-out infinite;
 }
@@ -795,11 +1204,47 @@ body.modo-exportado #timer {
     display: block !important;
 }
 
+/* Com altura e largura suficientes, os botões do áudio ficam um pouco maiores. */
+@media (min-height: 761px) and (min-width: 1200px) {
+    #audio-botao-play-pause { width: 52px; height: 52px; }
+    .audio-icone-reproduzir { width: 25px; height: 25px; }
+    .btn-ajuste.btn-faixa { width: 36px; height: 38px; }
+    .audio-icone-faixa { width: 21px; height: 21px; }
+    #audio-botao-stop, #audio-botao-gatilho, #audio-botao-volume { width: 38px; height: 38px; }
+    .audio-icone-parar { width: 22px; height: 22px; }
+    .audio-icone-gatilho { width: 27px; height: 26px; }
+    #audio-botao-volume { font-size: 20px; }
+    .btn-ajuste.btn-fade { width: 34px; height: 32px; }
+    .audio-fade-icone { width: 15px; height: 12px; }
+}
+
+/* Com altura suficiente: mais folga entre a informação, a barra e os botões. */
+@media (min-height: 761px) and (min-width: 821px) {
+    #painel-audio .audio-timeline-linha { padding-top: 18px; }
+    /* Sobe conforme a altura disponível (de 20px até 32px), sem tocar na caixa da música. */
+    .audio-excerto-info { margin-bottom: clamp(20px, calc(20px + (100vh - 775px) * 0.4), 32px); }
+    .audio-selecao-botao { padding-top: 8px; padding-bottom: 8px; }
+    #painel-audio .controlos-audio { margin-top: 24px; }
+}
+
+@media (max-height: 760px) and (min-width: 821px) {
+    #painel-config { height: calc(100vh - 24px); margin: 12px auto; padding: 16px; }
+    .cabecalho-operador { padding-bottom: 10px; }
+    .layout-operador { margin-top: 12px; }
+    .coluna-controlos, #painel-audio, #painel-monitores { padding: 12px 18px; }
+    #painel-audio { padding-bottom: 7px; }
+    .coluna-controlos h2,
+    .coluna-controlos .campo { margin-bottom: 8px; }
+    .coluna-controlos select,
+    .coluna-controlos input,
+    .coluna-controlos .btn-iniciar { padding-top: 7px; padding-bottom: 7px; }
+}
+
 @media (max-width: 820px) {
     body { overflow: auto; }
     #painel-config { width: calc(100vw - 24px); height: auto; margin: 12px auto; }
-    .layout-operador { flex-direction: column; flex: none; }
-    .coluna-esquerda, .coluna-direita { flex: none; min-width: 0; }
-    .coluna-preview-operador { width: 100%; }
+    .layout-operador { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; }
+    .coluna-controlos, #painel-audio, .coluna-preview-operador, #painel-monitores { grid-area: auto; }
+    .preview-operador { flex: none; aspect-ratio: 2.5 / 1; }
     .cartoes-telas { grid-template-columns: 1fr; }
 }
