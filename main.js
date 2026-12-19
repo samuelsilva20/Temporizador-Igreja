@@ -69,6 +69,14 @@ function obterCaminhoAudioLocal() {
     return path.join(base, 'audio-local');
 }
 
+function garantirPastaAudioLocal() {
+    try {
+        fs.mkdirSync(obterCaminhoAudioLocal(), { recursive: true });
+    } catch (erro) {
+        console.error('Erro ao criar a pasta audio-local:', erro);
+    }
+}
+
 function listarAudiosLocais() {
     try {
         return fs.readdirSync(obterCaminhoAudioLocal())
@@ -312,6 +320,7 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(() => {
+    garantirPastaAudioLocal();
     criarJanelaPrincipal();
 
     app.on('activate', () => {

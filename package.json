@@ -33,6 +33,10 @@
     "!src/temporizador-core.js"
   ],
 
+  "extraFiles": [
+    { "from": "audio-local", "to": "audio-local" }
+  ],
+
   "win": {
     "target": "zip",
     "icon": "assets/icon.ico"
