@@ -87,7 +87,7 @@
                     <h2>Áudio de Fundo</h2>
                     <div class="audio-selecao-wrapper" id="audio-selecao-wrapper">
                         <button type="button" id="audio-selecao-botao" class="audio-selecao-botao" title="Escolher música" aria-label="Escolher música" aria-haspopup="listbox" aria-expanded="false">
-                            <span id="audio-selecao-texto">Escolher música:</span>
+                            <span id="audio-selecao-texto" class="audio-selecao-texto">Escolher música:</span>
                             <span class="audio-selecao-seta">▾</span>
                         </button>
                         <ul id="audio-selecao-lista" class="audio-selecao-lista" role="listbox" hidden>
@@ -103,30 +103,69 @@
                 <div class="audio-timeline-linha">
                     <span id="audio-tempo-atual" class="audio-tempo">00:00</span>
                     <input type="range" id="audio-timeline" min="0" max="0" value="0" step="1" disabled>
+                    <div id="audio-excerto" class="audio-excerto" hidden>
+                        <div class="audio-excerto-info">
+                            <span id="audio-excerto-intervalo"></span>
+                            <button type="button" id="audio-excerto-duracao" class="audio-excerto-duracao" title="Alterar a duração padrão"></button>
+                            <label id="audio-excerto-edicao" class="audio-excerto-duracao audio-excerto-edicao" hidden><input type="number" id="audio-excerto-duracao-campo" min="1" step="1" aria-label="Duração padrão do excerto (s)"> s</label>
+                        </div>
+                        <div id="audio-excerto-pista" class="audio-excerto-pista">
+                            <div id="audio-excerto-selecao" class="audio-excerto-selecao" title="Arrastar o excerto">
+                                <div id="audio-excerto-progresso" class="audio-excerto-progresso"></div>
+                            </div>
+                            <div id="audio-excerto-inicio" class="audio-excerto-cursor audio-excerto-cursor-inicio" tabindex="0" role="slider" aria-label="Início do excerto"></div>
+                            <div id="audio-excerto-fim" class="audio-excerto-cursor" tabindex="0" role="slider" aria-label="Fim do excerto"></div>
+                            <div id="audio-excerto-marcador" class="audio-excerto-marcador" tabindex="0" role="slider" aria-label="Posição da música" title="Avançar ou recuar"></div>
+                        </div>
+                    </div>
                     <span id="audio-tempo-total" class="audio-tempo audio-tempo-clicavel" onclick="alternarExibicaoDuracaoAudio()" title="Alternar entre duração total e tempo restante">00:00</span>
                 </div>
 
                 <div id="controlos-audio" class="controlos-audio">
-                    <div id="audio-volume-grupo" class="audio-volume-grupo">
-                        <button id="audio-botao-volume" class="btn-ajuste btn-audio-icone" disabled title="Volume" aria-label="Volume" onclick="alternarMuteAudio()">🔊</button>
-                        <div id="audio-volume-popup" class="audio-volume-popup">
-                            <input type="range" id="audio-volume" class="audio-volume-slider" min="0" max="100" value="100" disabled>
+                    <div class="audio-lado audio-lado-esquerdo">
+                        <div id="audio-volume-grupo" class="audio-volume-grupo">
+                            <button id="audio-botao-volume" class="btn-ajuste btn-audio-icone" disabled title="Volume" aria-label="Volume" onclick="alternarMuteAudio()">🔊</button>
+                            <div id="audio-volume-popup" class="audio-volume-popup">
+                                <input type="range" id="audio-volume" class="audio-volume-slider" min="0" max="100" value="100" disabled>
+                            </div>
+                        </div>
+
+                        <div class="audio-fades-grupo">
+                            <div id="audio-fade-entrada-wrapper" class="audio-fade-wrapper" data-dica="Fade in (s)">
+                                <button type="button" id="audio-botao-fade-entrada" class="btn-ajuste btn-audio-icone btn-fade" aria-label="Fade in (s)">
+                                    <svg class="audio-fade-icone" viewBox="0 0 18 14" fill="currentColor"><path d="M0 14L18 0V14Z"></path></svg>
+                                </button>
+                                <div class="painel-flutuante">
+                                    <div class="audio-fade-campo"><input type="number" id="audio-fade-entrada" aria-label="Fade in (s)" min="0" max="10" step="0.5" value="2"><span>s</span></div>
+                                </div>
+                            </div>
+                            <div id="audio-fade-saida-wrapper" class="audio-fade-wrapper" data-dica="Fade out (s)">
+                                <button type="button" id="audio-botao-fade-saida" class="btn-ajuste btn-audio-icone btn-fade" aria-label="Fade out (s)">
+                                    <svg class="audio-fade-icone" viewBox="0 0 18 14" fill="currentColor"><path d="M0 0L18 14H0Z"></path></svg>
+                                </button>
+                                <div class="painel-flutuante">
+                                    <div class="audio-fade-campo"><input type="number" id="audio-fade-saida" aria-label="Fade out (s)" min="0" max="10" step="0.5" value="2"><span>s</span></div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="audio-transporte-grupo">
-                        <button id="audio-botao-play-pause" class="btn-ajuste btn-audio-icone" disabled title="Reproduzir / Pausar" aria-label="Reproduzir / Pausar">▶</button>
-                        <button id="audio-botao-stop" class="btn-ajuste btn-audio-icone" disabled title="Parar" aria-label="Parar">⏹</button>
+                    <div class="audio-centro">
+                        <button type="button" id="audio-botao-anterior" class="btn-ajuste btn-audio-icone btn-faixa" disabled title="Faixa anterior" aria-label="Faixa anterior"><svg class="audio-icone-faixa" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2H4.5V14H2ZM14 2V14L5 8Z"></path></svg></button>
+                        <button id="audio-botao-play-pause" class="btn-ajuste btn-audio-icone" disabled title="Reproduzir / Pausar" aria-label="Reproduzir / Pausar"><svg class="audio-icone-reproduzir" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2L14 8L4 14Z"></path></svg></button>
+                        <button type="button" id="audio-botao-seguinte" class="btn-ajuste btn-audio-icone btn-faixa" disabled title="Faixa seguinte" aria-label="Faixa seguinte"><svg class="audio-icone-faixa" viewBox="0 0 16 16" fill="currentColor"><path d="M11.5 2H14V14H11.5ZM2 2L11 8L2 14Z"></path></svg></button>
+                    </div>
+
+                    <div class="audio-lado audio-lado-direito">
+                        <button id="audio-botao-stop" class="btn-ajuste btn-audio-icone" disabled title="Parar" aria-label="Parar"><svg class="audio-icone-parar" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="12" height="12" rx="1"></rect></svg></button>
 
                         <div id="audio-gatilho-wrapper" class="audio-gatilho-wrapper">
-                            <button id="audio-botao-gatilho" class="btn-ajuste btn-audio-icone" disabled title="Ativar / desativar disparo automático" aria-label="Ativar / desativar disparo automático" onclick="alternarGatilhoAudioAtivo()">↻</button>
+                            <button id="audio-botao-gatilho" class="btn-ajuste btn-audio-icone" disabled title="Ativar / desativar disparo automático" aria-label="Ativar / desativar disparo automático" onclick="alternarGatilhoAudioAtivo()"><svg class="audio-icone-gatilho" viewBox="-1 -1 18 17" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M13.5 8A5.5 5.5 0 1 1 8 2.5H11"></path><path d="M9.5 -0.5L14 2.5L9.5 5.5Z"></path></svg></button>
                             <div class="painel-flutuante">
                                 <input type="text" id="audio-gatilho-tempo" value="05:00" placeholder="MM:SS">
                             </div>
                         </div>
                     </div>
-
-                    <div></div>
                 </div>
             </section>
             </div>
@@ -167,40 +206,43 @@
             <section id="painel-monitores">
                 <div class="cabecalho-telas">
                     <h2>Telas da igreja</h2>
-                    <button class="btn-monitor" onclick="detetarMonitores()">Detetar Monitores</button>
+                    <span id="estado-monitor" role="status"></span>
+                    <button type="button" class="btn-detetar" onclick="detetarMonitores()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21H16M12 17V21"></path></svg>Detetar monitores</button>
                 </div>
 
                 <div class="cartoes-telas">
                     <section id="cartao-palco" class="cartao-tela inativa">
                         <div class="titulo-tela">
                             <h3>Tela do Palco</h3>
-                            <p id="estado-palco" class="estado-tela">INATIVA</p>
+                            <button type="button" id="botao-palco" class="interruptor" role="switch" aria-checked="false" aria-label="Tela do Palco" title="Ativar Tela do Palco" onclick="alternarTela('palco')"></button>
                         </div>
-                        <label for="monitor-palco">Monitor de projeção:</label>
-                        <select id="monitor-palco" disabled>
+                        <div class="estado-tela">
+                            <div class="estado-tela-conteudo">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21H16M12 17V21"></path></svg>
+                                <span id="estado-palco">Desligada</span>
+                            </div>
+                        </div>
+                        <select id="monitor-palco" aria-label="Monitor de projeção" title="Monitor de projeção" disabled>
                             <option value="">Detete primeiro os monitores</option>
                         </select>
-                        <button id="botao-palco" class="btn-tela btn-tela-inativa" onclick="alternarTela('palco')">
-                            Ativar Tela do Palco
-                        </button>
                     </section>
 
                     <section id="cartao-retorno" class="cartao-tela inativa">
                         <div class="titulo-tela">
                             <h3>Tela de Retorno</h3>
-                            <p id="estado-retorno" class="estado-tela">INATIVA</p>
+                            <button type="button" id="botao-retorno" class="interruptor" role="switch" aria-checked="false" aria-label="Tela de Retorno" title="Ativar Tela de Retorno" onclick="alternarTela('retorno')"></button>
                         </div>
-                        <label for="monitor-retorno">Monitor de retorno:</label>
-                        <select id="monitor-retorno" disabled>
+                        <div class="estado-tela">
+                            <div class="estado-tela-conteudo">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21H16M12 17V21"></path></svg>
+                                <span id="estado-retorno">Desligada</span>
+                            </div>
+                        </div>
+                        <select id="monitor-retorno" aria-label="Monitor de retorno" title="Monitor de retorno" disabled>
                             <option value="">Detete primeiro os monitores</option>
                         </select>
-                        <button id="botao-retorno" class="btn-tela btn-tela-inativa" onclick="alternarTela('retorno')">
-                            Ativar Tela de Retorno
-                        </button>
                     </section>
                 </div>
-
-                <div id="estado-monitor"></div>
             </section>
             </div>
         </main>

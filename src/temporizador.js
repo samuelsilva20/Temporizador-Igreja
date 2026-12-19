@@ -19,8 +19,18 @@ let faseTemporizador = 'parado';
 
 let ultimoTextoTempo = '';
 let ultimaHoraFormatada = '';
+let ultimaCorSaida = '';
 
 let nomeFicheiroAudioAtual = '';
+let temporizadorAvisoAudio = null;
+let excertoAudio = null;
+let duracaoMaximaExcerto = 0;
+let tocarAoCarregarAudio = false;
+let volumeEscolhidoAudio = 1;
+let intervaloFadeAudio = null;
+let inicioFadeParagem = null;
+const fadesAudio = {};
+let textoAntesDoAvisoAudio = '';
 let arrastandoTimelineAudio = false;
 let volumeAnteriorAoMute = 1;
 let gatilhoAudioDisparado = false;
@@ -89,8 +99,21 @@ const elementos = {
     audioSelecaoLista: document.getElementById('audio-selecao-lista'),
     audioBotaoPlayPause: document.getElementById('audio-botao-play-pause'),
     audioBotaoStop: document.getElementById('audio-botao-stop'),
+    audioBotaoAnterior: document.getElementById('audio-botao-anterior'),
+    audioBotaoSeguinte: document.getElementById('audio-botao-seguinte'),
     audioTempoAtual: document.getElementById('audio-tempo-atual'),
     audioTimeline: document.getElementById('audio-timeline'),
+    audioExcerto: document.getElementById('audio-excerto'),
+    audioExcertoIntervalo: document.getElementById('audio-excerto-intervalo'),
+    audioExcertoDuracao: document.getElementById('audio-excerto-duracao'),
+    audioExcertoEdicao: document.getElementById('audio-excerto-edicao'),
+    audioExcertoDuracaoCampo: document.getElementById('audio-excerto-duracao-campo'),
+    audioExcertoPista: document.getElementById('audio-excerto-pista'),
+    audioExcertoSelecao: document.getElementById('audio-excerto-selecao'),
+    audioExcertoProgresso: document.getElementById('audio-excerto-progresso'),
+    audioExcertoInicio: document.getElementById('audio-excerto-inicio'),
+    audioExcertoFim: document.getElementById('audio-excerto-fim'),
+    audioExcertoMarcador: document.getElementById('audio-excerto-marcador'),
     audioTempoTotal: document.getElementById('audio-tempo-total'),
     audioBotaoVolume: document.getElementById('audio-botao-volume'),
     audioVolumeSlider: document.getElementById('audio-volume'),
@@ -110,6 +133,10 @@ const telaTipo =
 const {
     formatarHora,
     aplicarHoraCampo,
+    calcularSegundosRestantes,
+    obterExcertoInicial,
+    ajustarExcerto,
+    calcularFatorFade,
     criarConfiguracaoTemporizador
 } = window.temporizadorCore || {};
 
@@ -126,9 +153,23 @@ const LIMITES_COR = {
 
 const LIMIAR_EXIBICAO_TEMPO_SEGUNDOS = 60 * 60;
 
-// Altura suficiente para mostrar "Escolher música:" + 4 músicas; mais do
-// que isso passa a ficar acessível só com scroll dentro da própria lista.
-const ALTURA_MAXIMA_LISTA_AUDIO_PX = 168;
+// A lista mostra "Escolher música:" + estas músicas; as restantes ficam
+// acessíveis com a barra de deslocação da própria lista.
+const MUSICAS_VISIVEIS_NA_LISTA = 3;
+
+const DURACAO_AVISO_AUDIO_MS = 2000;
+
+// Um áudio mais comprido só toca um excerto escolhido pelo operador.
+// A duração máxima do excerto pode ser alterada no botão azul.
+const DURACAO_EXCERTO_PADRAO_SEGUNDOS = 20;
+const CHAVE_DURACAO_EXCERTO = 'duracaoExcertoAudio';
+const CHAVE_EXCERTOS_AUDIO = 'excertosAudio';
+
+const DURACAO_FADE_PADRAO_SEGUNDOS = 2;
+const DURACAO_FADE_MAXIMA_SEGUNDOS = 10;
+const CHAVE_FADES_AUDIO = 'fadesAudio';
+const DURACAO_FADE_PARAGEM_MS = 1000;
+const PASSO_FADE_MS = 50;
 
 const NOMES_PRESET = {
     sabado: 'SÁBADO',
@@ -218,13 +259,28 @@ function obterFaseAtual() {
 }
 
 const COR_BRANCO = [255, 255, 255];
-const COR_AMARELO_CLARO = [255, 255, 210];
-const COR_AMARELO_SUAVE = [255, 255, 150];
 const COR_AMARELO = [255, 255, 0];
-const COR_LARANJA = [255, 160, 0];
 const COR_VERMELHO = [255, 0, 0];
 
-function calcularCor(segundos, duracaoTotalSegundos = LIMITES_COR.inicio) {
+// Tons intermédios da rampa. As telas de saída (palco e retorno) usam tons mais
+// vivos, porque na projeção os tons claros ficam deslavados.
+const PALETA_OPERADOR = {
+    amareloClaro: [255, 255, 210],
+    amareloSuave: [255, 255, 150],
+    laranja: [255, 160, 0]
+};
+
+const PALETA_SAIDA = {
+    amareloClaro: [255, 255, 140],
+    amareloSuave: [255, 255, 60],
+    laranja: [255, 125, 0]
+};
+
+function calcularCor(
+    segundos,
+    duracaoTotalSegundos = LIMITES_COR.inicio,
+    paleta = PALETA_OPERADOR
+) {
 
     const D = duracaoTotalSegundos;
 
@@ -247,22 +303,22 @@ function calcularCor(segundos, duracaoTotalSegundos = LIMITES_COR.inicio) {
     if (segundos >= 0.8 * D) {
         return misturar(
             COR_BRANCO,
-            COR_AMARELO_CLARO,
+            paleta.amareloClaro,
             (D - segundos) / (0.2 * D)
         );
     }
 
     if (segundos >= 0.6 * D) {
         return misturar(
-            COR_AMARELO_CLARO,
-            COR_AMARELO_SUAVE,
+            paleta.amareloClaro,
+            paleta.amareloSuave,
             (0.8 * D - segundos) / (0.2 * D)
         );
     }
 
     if (segundos >= 0.4 * D) {
         return misturar(
-            COR_AMARELO_SUAVE,
+            paleta.amareloSuave,
             COR_AMARELO,
             (0.6 * D - segundos) / (0.2 * D)
         );
@@ -271,14 +327,14 @@ function calcularCor(segundos, duracaoTotalSegundos = LIMITES_COR.inicio) {
     if (segundos >= 0.2 * D) {
         return misturar(
             COR_AMARELO,
-            COR_LARANJA,
+            paleta.laranja,
             (0.4 * D - segundos) / (0.2 * D)
         );
     }
 
     if (segundos >= 0.1 * D) {
         return misturar(
-            COR_LARANJA,
+            paleta.laranja,
             COR_VERMELHO,
             (0.2 * D - segundos) / (0.1 * D)
         );
@@ -774,15 +830,7 @@ function atualizarContagem() {
     ) {
 
         tempoRestante =
-            Math.max(
-                0,
-                Math.floor(
-                    (
-                        dataFimAgendada.getTime() -
-                        instanteAtual.getTime()
-                    ) / 1000
-                )
-            );
+            calcularSegundosRestantes(dataFimAgendada, instanteAtual);
 
     }
     const texto =
@@ -862,15 +910,7 @@ function atualizarContagem() {
     if (aguardandoPublico) {
 
         const tempoAteInicio =
-            Math.max(
-                0,
-                Math.floor(
-                    (
-                        dataInicioAgendada.getTime() -
-                        instanteAtual.getTime()
-                    ) / 1000
-                )
-            );
+            calcularSegundosRestantes(dataInicioAgendada, instanteAtual);
 
         elementos.previewTempo.textContent =
             'Contagem em:';
@@ -911,7 +951,10 @@ function atualizarContagem() {
 
     atualizarPrevisualizacoes(corAtual);
 
-    enviarEstadoParaMonitor(corAtual);
+    ultimaCorSaida =
+        calcularCor(tempoRestante, duracaoContagemFinalSegundos, PALETA_SAIDA);
+
+    enviarEstadoParaMonitor(ultimaCorSaida);
 
     atualizarEstadoOperador();
 
@@ -1003,10 +1046,7 @@ function alternarPausa() {
 
         atualizarEstadoOperador();
 
-        enviarEstadoParaMonitor(
-            elementos.timer.style.color ||
-            CORES.branco
-        );
+        enviarEstadoParaMonitor(ultimaCorSaida);
 
         return;
     }
@@ -1097,13 +1137,15 @@ async function detetarMonitores() {
         selecionarMonitoresPorPredefinicao();
 
         elementos.estadoMonitor.textContent =
-            `${detalhesMonitores.length} monitor(es) real(is) detetado(s).`;
+            detalhesMonitores.length === 1
+                ? '1 monitor'
+                : `${detalhesMonitores.length} monitores`;
 
     } catch (erro) {
         console.error(erro);
 
         elementos.estadoMonitor.textContent =
-            'Não foi possível detetar os monitores.';
+            'Falha ao detetar';
     }
 }
 
@@ -1158,11 +1200,6 @@ async function alternarTela(tipo) {
             ? elementos.monitorPalco
             : elementos.monitorRetorno;
 
-    const nomeTela =
-        tipo === 'palco'
-            ? 'Tela do Palco'
-            : 'Tela de Retorno';
-
     const idMonitor =
         selecao.value;
 
@@ -1188,11 +1225,6 @@ async function alternarTela(tipo) {
         resultado.ativa;
 
     atualizarControlosTelas();
-
-    elementos.estadoMonitor.textContent =
-        resultado.ativa
-            ? `${nomeTela} ativa e sincronizada.`
-            : `${nomeTela} desativada.`;
 }
 
 function atualizarControlosTelas() {
@@ -1202,9 +1234,6 @@ function atualizarControlosTelas() {
 
         const cartao =
             document.getElementById(`cartao-${tipo}`);
-
-        const estado =
-            document.getElementById(`estado-${tipo}`);
 
         const botao =
             document.getElementById(`botao-${tipo}`);
@@ -1224,25 +1253,20 @@ function atualizarControlosTelas() {
             !ativa
         );
 
-        estado.textContent =
+        document.getElementById(`estado-${tipo}`).textContent =
             ativa
-                ? 'ATIVA — TEMPORIZADOR PROJETADO'
-                : 'INATIVA';
+                ? 'A projetar'
+                : 'Desligada';
 
-        botao.textContent =
+        botao.setAttribute(
+            'aria-checked',
+            String(Boolean(ativa))
+        );
+
+        botao.title =
             ativa
                 ? `Desativar ${nome}`
                 : `Ativar ${nome}`;
-
-        botao.classList.toggle(
-            'btn-tela-ativa',
-            ativa
-        );
-
-        botao.classList.toggle(
-            'btn-tela-inativa',
-            !ativa
-        );
     });
 }
 
@@ -1251,11 +1275,13 @@ function importarAudio() {
 }
 
 function iniciarCarregamentoAudio(nome, src) {
+    tocarAoCarregarAudio = false;
     pararAudio();
 
     nomeFicheiroAudioAtual = nome;
 
     desativarControlosAudio();
+    definirExcertoAudio(null);
 
     elementos.audioElemento.src = src;
 }
@@ -1272,6 +1298,112 @@ function criarOpcaoAudio(nome, url) {
     return opcao;
 }
 
+function normalizarNomeAudio(nome) {
+    return nome.normalize('NFC').trim().toLocaleLowerCase('pt');
+}
+
+// As músicas da lista, pela ordem em que aparecem.
+function obterFaixasAudio() {
+    return Array.from(elementos.audioSelecaoLista.children).filter(
+        opcao => opcao.dataset.valor
+    );
+}
+
+function atualizarBotoesFaixa() {
+    const semAlternativa =
+        obterFaixasAudio().length < 2;
+
+    elementos.audioBotaoAnterior.disabled = semAlternativa;
+    elementos.audioBotaoSeguinte.disabled = semAlternativa;
+}
+
+// Passa à música anterior (-1) ou seguinte (1), dando a volta à lista. Se
+// estava a tocar, a nova começa logo.
+function mudarFaixaAudio(passo) {
+    const faixas =
+        obterFaixasAudio();
+
+    const atual =
+        faixas.findIndex(opcao => opcao.textContent === nomeFicheiroAudioAtual);
+
+    // Sem música escolhida, avançar vai à primeira e retroceder à última.
+    const origem =
+        atual === -1 && passo < 0 ? 0 : atual;
+
+    const estavaATocar =
+        tocarAoCarregarAudio ||
+        (!elementos.audioElemento.paused && inicioFadeParagem === null);
+
+    selecionarOpcaoAudio(
+        faixas[(origem + passo + faixas.length) % faixas.length]
+    );
+
+    tocarAoCarregarAudio = estavaATocar;
+}
+
+// Devolve a nova opção, ou null se já existir uma música com o mesmo nome.
+function adicionarOpcaoAudio(nome, url) {
+    const nomeProcurado =
+        normalizarNomeAudio(nome);
+
+    const repetida =
+        Array.from(elementos.audioSelecaoLista.children).some(
+            opcao =>
+                opcao.dataset.valor &&
+                normalizarNomeAudio(opcao.textContent) === nomeProcurado
+        );
+
+    if (repetida) {
+        return null;
+    }
+
+    const opcao =
+        criarOpcaoAudio(nome, url);
+
+    elementos.audioSelecaoLista.appendChild(opcao);
+    atualizarBotoesFaixa();
+
+    return opcao;
+}
+
+function cancelarAvisoAudio() {
+    if (temporizadorAvisoAudio === null) {
+        return;
+    }
+
+    clearTimeout(temporizadorAvisoAudio);
+    temporizadorAvisoAudio = null;
+
+    elementos.audioSelecaoTexto.textContent = textoAntesDoAvisoAudio;
+}
+
+// Aviso temporário na própria barra: um alert() bloquearia a contagem.
+function mostrarAvisoAudio(mensagem) {
+    cancelarAvisoAudio();
+
+    textoAntesDoAvisoAudio = elementos.audioSelecaoTexto.textContent;
+    elementos.audioSelecaoTexto.textContent = mensagem;
+
+    temporizadorAvisoAudio =
+        setTimeout(cancelarAvisoAudio, DURACAO_AVISO_AUDIO_MS);
+}
+
+// Altura que termina exatamente no fim da última música visível.
+function calcularAlturaListaAudio() {
+    const lista =
+        elementos.audioSelecaoLista;
+
+    const ultimaVisivel =
+        lista.children[
+            Math.min(MUSICAS_VISIVEIS_NA_LISTA, lista.children.length - 1)
+        ];
+
+    const bordas =
+        lista.offsetHeight - lista.clientHeight;
+
+    return ultimaVisivel.offsetTop + ultimaVisivel.offsetHeight + bordas;
+}
+
 function abrirListaAudio() {
     const retanguloBotao =
         elementos.audioSelecaoBotao.getBoundingClientRect();
@@ -1283,9 +1415,11 @@ function abrirListaAudio() {
 
     elementos.audioSelecaoLista.style.top = `${retanguloBotao.bottom + 4}px`;
     elementos.audioSelecaoLista.style.left = `${retanguloBotao.left + retanguloBotao.width / 2}px`;
-    elementos.audioSelecaoLista.style.maxHeight = `${Math.max(80, Math.min(ALTURA_MAXIMA_LISTA_AUDIO_PX, espacoAbaixo))}px`;
-
+    // Só depois de visível é que a lista tem medidas.
     elementos.audioSelecaoLista.hidden = false;
+    elementos.audioSelecaoLista.style.maxHeight = '';
+    elementos.audioSelecaoLista.style.maxHeight = `${Math.max(80, Math.min(calcularAlturaListaAudio(), espacoAbaixo))}px`;
+
     elementos.audioSelecaoBotao.setAttribute('aria-expanded', 'true');
 }
 
@@ -1303,6 +1437,8 @@ function alternarListaAudio() {
 }
 
 function selecionarOpcaoAudio(opcao) {
+    cancelarAvisoAudio();
+
     elementos.audioSelecaoTexto.textContent = opcao.textContent;
 
     fecharListaAudio();
@@ -1326,10 +1462,14 @@ function carregarAudioSelecionado() {
         URL.createObjectURL(ficheiro);
 
     const opcaoImportada =
-        criarOpcaoAudio(ficheiro.name.replace(/\.[^.]+$/, ''), urlObjeto);
+        adicionarOpcaoAudio(ficheiro.name.replace(/\.[^.]+$/, ''), urlObjeto);
 
-    elementos.audioSelecaoLista.appendChild(opcaoImportada);
-    selecionarOpcaoAudio(opcaoImportada);
+    if (opcaoImportada) {
+        selecionarOpcaoAudio(opcaoImportada);
+    } else {
+        URL.revokeObjectURL(urlObjeto);
+        mostrarAvisoAudio('Já está na lista');
+    }
 
     elementos.audioInput.value = '';
 }
@@ -1343,10 +1483,58 @@ async function carregarListaAudiosLocais() {
         await window.electronAPI.listarAudiosLocais();
 
     audios.forEach(({ nome, url }) => {
-        const opcao =
-            criarOpcaoAudio(nome.replace(/\.[^.]+$/, ''), url);
+        adicionarOpcaoAudio(nome.replace(/\.[^.]+$/, ''), url);
+    });
+}
 
-        elementos.audioSelecaoLista.appendChild(opcao);
+// Avança ou recua dentro do excerto, em segundos a contar do início dele.
+function irParaPosicaoAudio(segundos) {
+    const { inicio, fim } = excertoAudio;
+
+    const posicao =
+        Math.max(0, Math.min(fim - inicio - 1, segundos));
+
+    elementos.audioElemento.currentTime = inicio + posicao;
+    atualizarProgressoAudio(posicao);
+}
+
+function ligarArrastoMarcador() {
+    const marcador =
+        elementos.audioExcertoMarcador;
+
+    marcador.addEventListener('pointerdown', (evento) => {
+        evento.preventDefault();
+        marcador.focus();
+        marcador.setPointerCapture(evento.pointerId);
+    });
+
+    marcador.addEventListener('pointermove', (evento) => {
+        if (!marcador.hasPointerCapture(evento.pointerId)) {
+            return;
+        }
+
+        const pista =
+            elementos.audioExcertoPista.getBoundingClientRect();
+
+        const segundoNoFicheiro =
+            Math.round(
+                ((evento.clientX - pista.left) / pista.width) *
+                Number(elementos.audioTimeline.max)
+            );
+
+        irParaPosicaoAudio(segundoNoFicheiro - excertoAudio.inicio);
+    });
+
+    marcador.addEventListener('keydown', (evento) => {
+        const passo =
+            { ArrowLeft: -1, ArrowRight: 1 }[evento.key];
+
+        if (!passo) {
+            return;
+        }
+
+        evento.preventDefault();
+        irParaPosicaoAudio(obterPosicaoAudio() + passo);
     });
 }
 
@@ -1359,30 +1547,240 @@ function aoCarregarMetadadosAudio() {
     elementos.audioTimeline.max = duracao;
     elementos.audioTimeline.value = 0;
 
-    atualizarTextoDuracaoAudio();
+    const guardado =
+        lerExcertosGuardados()[normalizarNomeAudio(nomeFicheiroAudioAtual)];
 
-    elementos.audioTempoAtual.textContent =
-        formatarTempo(0);
+    definirExcertoAudio(
+        obterExcertoInicial(
+            // Os excertos guardados sem `padrao` são do tempo em que era fixo.
+            guardado && { padrao: DURACAO_EXCERTO_PADRAO_SEGUNDOS, ...guardado },
+            duracao,
+            duracaoMaximaExcerto
+        )
+    );
 
-    ultimoTempoAudioExibido = 0;
+    elementos.audioElemento.currentTime = obterIntervaloAudio().inicio;
 
     ativarControlosAudio();
-    atualizarFundoTimelineAudio(0);
+    atualizarProgressoAudio(0);
     atualizarSimboloPlayPause();
+
+    if (tocarAoCarregarAudio) {
+        tocarAoCarregarAudio = false;
+        tocarAudio();
+    }
+}
+
+// Troço do ficheiro que é reproduzido: o excerto ou o áudio inteiro.
+function obterIntervaloAudio() {
+    return excertoAudio || {
+        inicio: 0,
+        fim: Number(elementos.audioTimeline.max) || 0
+    };
+}
+
+function obterPosicaoAudio() {
+    const { inicio, fim } = obterIntervaloAudio();
+
+    return Math.max(
+        0,
+        Math.min(fim - inicio, Math.floor(elementos.audioElemento.currentTime - inicio))
+    );
+}
+
+function definirExcertoAudio(excerto) {
+    excertoAudio = excerto;
+
+    elementos.audioExcerto.hidden = !excerto;
+    elementos.audioTimeline.style.display = excerto ? 'none' : '';
+
+    if (!excerto) {
+        return;
+    }
+
+    const total =
+        Number(elementos.audioTimeline.max);
+
+    const percentagem =
+        segundos => `${(segundos / total) * 100}%`;
+
+    elementos.audioExcertoSelecao.style.left = percentagem(excerto.inicio);
+    elementos.audioExcertoSelecao.style.width = percentagem(excerto.fim - excerto.inicio);
+    elementos.audioExcertoInicio.style.left = percentagem(excerto.inicio);
+    elementos.audioExcertoFim.style.left = percentagem(excerto.fim);
+
+    elementos.audioExcertoIntervalo.textContent =
+        `${formatarTempo(excerto.inicio)} – ${formatarTempo(excerto.fim)}`;
+
+    elementos.audioExcertoDuracao.textContent =
+        `${excerto.fim - excerto.inicio} s ✎`;
+
+    elementos.audioExcertoInicio.setAttribute('aria-valuetext', formatarTempo(excerto.inicio));
+    elementos.audioExcertoFim.setAttribute('aria-valuetext', formatarTempo(excerto.fim));
+}
+
+function lerExcertosGuardados() {
+    try {
+        return JSON.parse(localStorage.getItem(CHAVE_EXCERTOS_AUDIO)) || {};
+    } catch (erro) {
+        return {};
+    }
+}
+
+function guardarExcertoAudio() {
+    if (!excertoAudio) {
+        return;
+    }
+
+    const excertos =
+        lerExcertosGuardados();
+
+    excertos[normalizarNomeAudio(nomeFicheiroAudioAtual)] =
+        { ...excertoAudio, padrao: duracaoMaximaExcerto };
+
+    localStorage.setItem(CHAVE_EXCERTOS_AUDIO, JSON.stringify(excertos));
+}
+
+function alterarExcertoAudio(excertoBase, alteracao, valor) {
+    definirExcertoAudio(
+        ajustarExcerto(
+            excertoBase,
+            alteracao,
+            valor,
+            Number(elementos.audioTimeline.max),
+            duracaoMaximaExcerto
+        )
+    );
+
+    const { inicio, fim } = excertoAudio;
+    const posicao = elementos.audioElemento.currentTime;
+
+    // Parado ou em pausa, a próxima reprodução começa no novo início.
+    if (elementos.audioElemento.paused || posicao < inicio || posicao >= fim) {
+        elementos.audioElemento.currentTime = inicio;
+    }
+
+    atualizarProgressoAudio(obterPosicaoAudio());
+}
+
+// O botão azul troca-se por um campo: Enter (ou clicar fora) confirma, Esc cancela.
+// O valor passa a ser a duração padrão de todas as músicas.
+function ligarEdicaoDuracaoExcerto() {
+    const botao = elementos.audioExcertoDuracao;
+    const edicao = elementos.audioExcertoEdicao;
+    const campo = elementos.audioExcertoDuracaoCampo;
+    let valorInicial = '';
+
+    duracaoMaximaExcerto =
+        Number(localStorage.getItem(CHAVE_DURACAO_EXCERTO)) || DURACAO_EXCERTO_PADRAO_SEGUNDOS;
+
+    const fechar = () => {
+        edicao.hidden = true;
+        botao.hidden = false;
+    };
+
+    botao.addEventListener('click', () => {
+        valorInicial = String(excertoAudio.fim - excertoAudio.inicio);
+        campo.value = valorInicial;
+        // Abaixo da duração da música, para o botão azul não desaparecer.
+        campo.max = Number(elementos.audioTimeline.max) - 1;
+
+        botao.hidden = true;
+        edicao.hidden = false;
+        campo.select();
+    });
+
+    const confirmar = () => {
+        if (edicao.hidden) {
+            return;
+        }
+
+        fechar();
+
+        const segundos =
+            Math.min(Number(campo.max), Math.round(Number(campo.value)));
+
+        if (campo.value === valorInicial || !(segundos >= 1)) {
+            return;
+        }
+
+        duracaoMaximaExcerto = segundos;
+        localStorage.setItem(CHAVE_DURACAO_EXCERTO, segundos);
+
+        alterarExcertoAudio({ inicio: 0, fim: segundos }, 'mover', excertoAudio.inicio);
+        guardarExcertoAudio();
+    };
+
+    campo.addEventListener('blur', confirmar);
+
+    campo.addEventListener('keydown', (evento) => {
+        if (evento.key === 'Enter') {
+            // Sem isto, o Enter "clicava" no botão que recebe o foco e reabria o campo.
+            evento.preventDefault();
+            confirmar();
+            botao.focus();
+        } else if (evento.key === 'Escape') {
+            fechar();
+            botao.focus();
+        }
+    });
+}
+
+// Arrastar um cursor (ou o excerto inteiro); as setas acertam 1 s de cada vez.
+function ligarArrastoExcerto(elemento, alteracao) {
+    let arrasto = null;
+
+    elemento.addEventListener('pointerdown', (evento) => {
+        evento.preventDefault();
+        elemento.focus();
+        elemento.setPointerCapture(evento.pointerId);
+
+        arrasto = { x: evento.clientX, excerto: excertoAudio };
+    });
+
+    elemento.addEventListener('pointermove', (evento) => {
+        if (!arrasto) {
+            return;
+        }
+
+        const deslocamento =
+            Math.round(
+                ((evento.clientX - arrasto.x) / elementos.audioExcertoPista.clientWidth) *
+                Number(elementos.audioTimeline.max)
+            );
+
+        const origem =
+            alteracao === 'fim' ? arrasto.excerto.fim : arrasto.excerto.inicio;
+
+        alterarExcertoAudio(arrasto.excerto, alteracao, origem + deslocamento);
+    });
+
+    elemento.addEventListener('lostpointercapture', () => {
+        arrasto = null;
+        guardarExcertoAudio();
+    });
+
+    elemento.addEventListener('keydown', (evento) => {
+        const passo =
+            { ArrowLeft: -1, ArrowRight: 1 }[evento.key];
+
+        if (!passo || alteracao === 'mover') {
+            return;
+        }
+
+        evento.preventDefault();
+        alterarExcertoAudio(excertoAudio, alteracao, excertoAudio[alteracao] + passo);
+        guardarExcertoAudio();
+    });
 }
 
 function atualizarTextoDuracaoAudio() {
-    const duracao =
-        Number.isFinite(elementos.audioElemento.duration)
-            ? Math.floor(elementos.audioElemento.duration)
-            : Number(elementos.audioTimeline.max) || 0;
+    const { inicio, fim } = obterIntervaloAudio();
+    const duracao = fim - inicio;
 
     if (mostrarTempoRestanteAudio) {
-        const tempoAtual =
-            Math.floor(elementos.audioElemento.currentTime);
-
         elementos.audioTempoTotal.innerHTML =
-            `<span class="audio-tempo-sinal">−</span>${formatarTempo(Math.max(0, duracao - tempoAtual))}`;
+            `<span class="audio-tempo-sinal">−</span>${formatarTempo(duracao - obterPosicaoAudio())}`;
 
         return;
     }
@@ -1419,33 +1817,150 @@ function desativarControlosAudio() {
 }
 
 function ajustarVolumeAudio() {
-    const volume =
+    volumeEscolhidoAudio =
         Number(elementos.audioVolumeSlider.value) / 100;
 
-    elementos.audioElemento.volume = volume;
+    aplicarVolumeAudio();
 
     elementos.audioBotaoVolume.textContent =
-        volume === 0
+        volumeEscolhidoAudio === 0
             ? '🔇'
             : '🔊';
 }
 
+// Volume real = volume escolhido pelo operador × fade do momento.
+function aplicarVolumeAudio() {
+    const { inicio, fim } = obterIntervaloAudio();
+
+    const fimReal =
+        excertoAudio ? fim : elementos.audioElemento.duration;
+
+    let fator =
+        calcularFatorFade(
+            elementos.audioElemento.currentTime - inicio,
+            fimReal - inicio,
+            fadesAudio.entradaAtivo ? fadesAudio.entrada : 0,
+            fadesAudio.saidaAtivo ? fadesAudio.saida : 0
+        );
+
+    if (inicioFadeParagem !== null) {
+        const decorrido =
+            performance.now() - inicioFadeParagem;
+
+        fator *= Math.max(0, 1 - decorrido / DURACAO_FADE_PARAGEM_MS);
+    }
+
+    elementos.audioElemento.volume = volumeEscolhidoAudio * fator;
+}
+
+// Valor do campo de um fade, em segundos; um valor inválido volta ao padrão.
+function lerDuracaoFade(valor) {
+    const segundos =
+        Number(valor);
+
+    if (valor === '' || valor === undefined || !Number.isFinite(segundos)) {
+        return DURACAO_FADE_PADRAO_SEGUNDOS;
+    }
+
+    return Math.max(0, Math.min(DURACAO_FADE_MAXIMA_SEGUNDOS, segundos));
+}
+
+// Liga o botão e o campo do fade 'entrada' ou 'saida'. O clique ativa ou
+// desativa (como o ↻); o estado e a duração ficam guardados.
+function ligarControloFade(lado) {
+    const wrapper = document.getElementById(`audio-fade-${lado}-wrapper`);
+    const botao = document.getElementById(`audio-botao-fade-${lado}`);
+    const campo = document.getElementById(`audio-fade-${lado}`);
+
+    let guardados = {};
+
+    try {
+        guardados = JSON.parse(localStorage.getItem(CHAVE_FADES_AUDIO)) || {};
+    } catch (erro) {
+        guardados = {};
+    }
+
+    const chaveAtivo = `${lado}Ativo`;
+
+    fadesAudio[lado] = lerDuracaoFade(guardados[lado]);
+    fadesAudio[chaveAtivo] = guardados[chaveAtivo] !== false;
+    campo.value = fadesAudio[lado];
+
+    const mostrarEstado = () => {
+        botao.classList.toggle('ativo', fadesAudio[chaveAtivo]);
+        botao.setAttribute('aria-pressed', String(fadesAudio[chaveAtivo]));
+    };
+
+    const guardarEAplicar = () => {
+        localStorage.setItem(CHAVE_FADES_AUDIO, JSON.stringify(fadesAudio));
+        aplicarVolumeAudio();
+    };
+
+    mostrarEstado();
+
+    campo.addEventListener('change', () => {
+        fadesAudio[lado] = lerDuracaoFade(campo.value);
+        campo.value = fadesAudio[lado];
+        guardarEAplicar();
+    });
+
+    botao.addEventListener('click', () => {
+        fadesAudio[chaveAtivo] = !fadesAudio[chaveAtivo];
+        mostrarEstado();
+        guardarEAplicar();
+    });
+
+    wrapper.addEventListener('mouseenter', () => mostrarPopupFlutuante(wrapper));
+    wrapper.addEventListener('mouseleave', () => agendarEsconderPopupFlutuante(wrapper));
+}
+
+function aoPassoFadeAudio() {
+    if (
+        inicioFadeParagem !== null &&
+        performance.now() - inicioFadeParagem >= DURACAO_FADE_PARAGEM_MS
+    ) {
+        pararAudio();
+        return;
+    }
+
+    aplicarVolumeAudio();
+}
+
+// O volume só precisa de ser atualizado enquanto o áudio toca.
+function iniciarFadeAudio() {
+    pararFadeAudio();
+
+    intervaloFadeAudio =
+        setInterval(aoPassoFadeAudio, PASSO_FADE_MS);
+}
+
+function pararFadeAudio() {
+    clearInterval(intervaloFadeAudio);
+    intervaloFadeAudio = null;
+}
+
+// Botão ⏹: desvanece antes de parar; um segundo clique para de imediato.
+function pararAudioSuavemente() {
+    if (elementos.audioElemento.paused || inicioFadeParagem !== null) {
+        pararAudio();
+        return;
+    }
+
+    inicioFadeParagem = performance.now();
+}
+
 function alternarMuteAudio() {
-    if (elementos.audioElemento.volume > 0) {
+    if (volumeEscolhidoAudio > 0) {
         volumeAnteriorAoMute =
-            elementos.audioElemento.volume;
+            volumeEscolhidoAudio;
 
-        elementos.audioElemento.volume = 0;
         elementos.audioVolumeSlider.value = 0;
-        elementos.audioBotaoVolume.textContent = '🔇';
     } else {
-        elementos.audioElemento.volume = volumeAnteriorAoMute;
-
         elementos.audioVolumeSlider.value =
             Math.round(volumeAnteriorAoMute * 100);
-
-        elementos.audioBotaoVolume.textContent = '🔊';
     }
+
+    ajustarVolumeAudio();
 }
 
 function verificarGatilhoAudio() {
@@ -1490,9 +2005,7 @@ function verificarGatilhoAudio() {
     gatilhoAudioDisparado = true;
 
     if (elementos.audioElemento.paused) {
-        elementos.audioElemento.play();
-
-        atualizarSimboloPlayPause();
+        tocarAudio();
     }
 }
 
@@ -1531,7 +2044,8 @@ function atualizarSimboloPlayPause() {
         elementos.audioElemento.paused;
 
     if (emPausa) {
-        elementos.audioBotaoPlayPause.textContent = '▶';
+        elementos.audioBotaoPlayPause.innerHTML =
+            '<svg class="audio-icone-reproduzir" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2L14 8L4 14Z"></path></svg>';
     } else {
         elementos.audioBotaoPlayPause.innerHTML =
             '<svg class="audio-pausa-icone" viewBox="0 0 14 18" fill="currentColor">' +
@@ -1547,22 +2061,46 @@ function alternarReproducaoAudio() {
     }
 
     if (elementos.audioElemento.paused) {
-        elementos.audioElemento.play();
-    } else {
-        elementos.audioElemento.pause();
+        tocarAudio();
+        return;
     }
 
+    elementos.audioElemento.pause();
+    atualizarSimboloPlayPause();
+}
+
+function tocarAudio() {
+    const { inicio, fim } = obterIntervaloAudio();
+    const posicao = elementos.audioElemento.currentTime;
+
+    if (posicao < inicio || posicao >= fim) {
+        elementos.audioElemento.currentTime = inicio;
+    }
+
+    inicioFadeParagem = null;
+
+    // Antes do play(), para não se ouvir um instante com o volume todo.
+    aplicarVolumeAudio();
+
+    elementos.audioElemento.play();
     atualizarSimboloPlayPause();
 }
 
 function pararAudio() {
+    inicioFadeParagem = null;
+
     elementos.audioElemento.pause();
-    elementos.audioElemento.currentTime = 0;
+    elementos.audioElemento.currentTime = obterIntervaloAudio().inicio;
 
     atualizarSimboloPlayPause();
 }
 
 function aoTerminarAudio() {
+    if (excertoAudio) {
+        pararAudio();
+        return;
+    }
+
     atualizarSimboloPlayPause();
 }
 
@@ -1571,22 +2109,45 @@ function aoAtualizarTempoAudio() {
         return;
     }
 
-    const tempoAtual =
-        Math.floor(elementos.audioElemento.currentTime);
-
-    if (tempoAtual === ultimoTempoAudioExibido) {
+    if (
+        excertoAudio &&
+        !elementos.audioElemento.paused &&
+        elementos.audioElemento.currentTime >= excertoAudio.fim
+    ) {
+        pararAudio();
         return;
     }
 
-    ultimoTempoAudioExibido = tempoAtual;
+    const posicao =
+        obterPosicaoAudio();
 
-    elementos.audioTimeline.value = tempoAtual;
+    if (posicao === ultimoTempoAudioExibido) {
+        return;
+    }
+
+    atualizarProgressoAudio(posicao);
+}
+
+function atualizarProgressoAudio(posicao) {
+    ultimoTempoAudioExibido = posicao;
 
     elementos.audioTempoAtual.textContent =
-        formatarTempo(tempoAtual);
+        formatarTempo(posicao);
 
     atualizarTextoDuracaoAudio();
-    atualizarFundoTimelineAudio(tempoAtual);
+
+    if (excertoAudio) {
+        elementos.audioExcertoProgresso.style.width =
+            `${(posicao / (excertoAudio.fim - excertoAudio.inicio)) * 100}%`;
+
+        elementos.audioExcertoMarcador.style.left =
+            `${((excertoAudio.inicio + posicao) / Number(elementos.audioTimeline.max)) * 100}%`;
+
+        return;
+    }
+
+    elementos.audioTimeline.value = posicao;
+    atualizarFundoTimelineAudio(posicao);
 }
 
 function atualizarFundoTimelineAudio(valorAtual) {
@@ -1806,7 +2367,11 @@ window.addEventListener(
         const focoEmControloAudio =
             document.activeElement === elementos.audioBotaoPlayPause ||
             document.activeElement === elementos.audioBotaoStop ||
+            document.activeElement === elementos.audioBotaoAnterior ||
+            document.activeElement === elementos.audioBotaoSeguinte ||
             document.activeElement === elementos.audioTimeline ||
+            elementos.audioExcerto.contains(document.activeElement) ||
+            Boolean(document.activeElement.closest('.audio-fade-wrapper')) ||
             document.activeElement === elementos.audioSelecaoBotao;
 
         if (focoEmControloAudio) {
@@ -1867,11 +2432,23 @@ if (modoExportado) {
     elementos.audioElemento.addEventListener('timeupdate', aoAtualizarTempoAudio);
     elementos.audioElemento.addEventListener('ended', aoTerminarAudio);
     elementos.audioElemento.addEventListener('error', aoFalharAudio);
+    elementos.audioElemento.addEventListener('play', iniciarFadeAudio);
+    elementos.audioElemento.addEventListener('pause', pararFadeAudio);
 
     carregarListaAudiosLocais();
 
+    ligarArrastoExcerto(elementos.audioExcertoInicio, 'inicio');
+    ligarArrastoExcerto(elementos.audioExcertoFim, 'fim');
+    ligarArrastoExcerto(elementos.audioExcertoSelecao, 'mover');
+    ligarArrastoMarcador();
+    ligarEdicaoDuracaoExcerto();
+    ligarControloFade('entrada');
+    ligarControloFade('saida');
+
     elementos.audioBotaoPlayPause.addEventListener('click', alternarReproducaoAudio);
-    elementos.audioBotaoStop.addEventListener('click', pararAudio);
+    elementos.audioBotaoStop.addEventListener('click', pararAudioSuavemente);
+    elementos.audioBotaoAnterior.addEventListener('click', () => mudarFaixaAudio(-1));
+    elementos.audioBotaoSeguinte.addEventListener('click', () => mudarFaixaAudio(1));
 
     elementos.audioTimeline.addEventListener('input', () => {
         arrastandoTimelineAudio = true;
